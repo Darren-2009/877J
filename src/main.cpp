@@ -24,15 +24,14 @@ motor mFrontR = motor(PORT11, ratio6_1, false);
 motor mBackR = motor(PORT12, ratio6_1, true);
 motor_group gLeft = motor_group(mFrontL,mBackL);
 motor_group gRight = motor_group(mFrontR,mBackR);
-// Banshee
+// Rachet
 motor mClaw = motor(PORT15, ratio18_1, true);
-motor mSwerve = motor(PORT16, ratio18_1, false);
 // Lift
-motor mWinchL = motor(PORT18, ratio36_1, true);
-motor mWinchR = motor(PORT13, ratio36_1, false);
-motor_group gWinch = motor_group(mWinchL,mWinchR);
-// Intake
-motor mIntake = motor(PORT17, ratio18_1, false);
+motor mWinchFL = motor(PORT18, ratio36_1, true);
+motor mWinchFR = motor(PORT13, ratio36_1, false);
+motor mWinchBL = motor(PORT18, ratio36_1, false);
+motor mWinchBR = motor(PORT13, ratio36_1, true);
+motor_group gWinch = motor_group(mWinchFL,mWinchFR,mWinchBL,mWinchBR);
 // Sensors
 // inertial sInertial = inertial(PORT14);
 
@@ -54,9 +53,10 @@ float incalc(float a) {
 void pre_auton(void) {
   mClaw.setStopping(hold);
   gWinch.setStopping(hold);
-  mSwerve.setStopping(hold);
-  mSwerve.setPosition(0, turns);
   // sInertial.startCalibration();
+
+  // All activities that occur before the competition starts
+  // Example: clearing encoders, setting servo positions, ...
 }
 
 /*---------------------------------------------------------------------------*/
@@ -93,6 +93,10 @@ void autonomous(void) {
   // Rotates the bot 90 degrees to the right
   gRight.spinTo(incalc(-12), turns, false);
   gLeft.spinTo(incalc(12), turns, true);
+
+  // ..........................................................................
+  // Insert autonomous user code here.
+  // ..........................................................................
 }
 
 /*---------------------------------------------------------------------------*/
@@ -105,38 +109,20 @@ void autonomous(void) {
 /*  You must modify the code to add your own robot specific commands here.   */
 /*---------------------------------------------------------------------------*/
 
-// Puts the claw into ratchet mode
-void clawRachet() {
-  mSwerve.spinTo(1.9, turns, true);
-}
-// Puts the claw into intake mode
-void clawIntake() {
-  mSwerve.spinTo(0, turns, true);
-}
-// Puts the claw into banshee mode
-void clawBanshee() {
-  mSwerve.spinTo(1.1, turns, true);
-}
 void usercontrol() {
   // User control code here, inside the loop
 // Velocity Percents
-mWinchL.setVelocity(100, percent);
-mWinchR.setVelocity(100, percent);
+mWinchFL.setVelocity(100, percent);
+mWinchFR.setVelocity(100, percent);
+mWinchBL.setVelocity(100, percent);
+mWinchBR.setVelocity(100, percent);
 mClaw.setVelocity(100, percent);
-mIntake.setVelocity(100, percent);
-mSwerve.setVelocity(75, percent);
   while (1) {
     // Drivetrain
     gLeft.setVelocity(Controller.Axis3.position()*0.80+Controller.Axis1.position()*0.80, percent);
     gRight.setVelocity(Controller.Axis3.position()*0.80-Controller.Axis1.position()*0.80, percent);
     gRight.spin(forward);
     gLeft.spin(forward);
-    // Claw Banshee
-      Controller.ButtonY.pressed(clawBanshee);
-    // Claw Rachet
-      Controller.ButtonX.pressed(clawRachet);
-    // Claw Intake
-      Controller.ButtonB.pressed(clawIntake);
     // Claw
     if(Controller.ButtonL1.pressing()) {
       mClaw.spin(forward);
@@ -152,14 +138,6 @@ mSwerve.setVelocity(75, percent);
       gWinch.spin(reverse);
     }  else{
       gWinch.stop();
-    }
-    // Intake
-    if(Controller.ButtonUp.pressing()) {
-      mIntake.spin(forward);
-    } else if (Controller.ButtonRight.pressing()) {
-      mIntake.spin(reverse);
-    }  else{
-      mIntake.stop();
     }
     
     wait(20, msec); // Sleep the task for a short amount of time to
