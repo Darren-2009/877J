@@ -18,22 +18,24 @@ competition Competition;
 brain Brain;
 controller Controller;
 // Drivetrain
-motor mFrontL = motor(PORT20,ratio6_1,true);
-motor mBackL = motor(PORT19, ratio6_1, false);
-motor mFrontR = motor(PORT11, ratio6_1, false);
-motor mBackR = motor(PORT12, ratio6_1, true);
+motor mFrontL = motor(PORT4,ratio6_1,false);
+motor mBackL = motor(PORT1, ratio6_1, true);
+motor mFrontR = motor(PORT7, ratio6_1, true);
+motor mBackR = motor(PORT10, ratio6_1, false);
 motor_group gLeft = motor_group(mFrontL,mBackL);
 motor_group gRight = motor_group(mFrontR,mBackR);
 // Rachet
-motor mClaw = motor(PORT15, ratio18_1, true);
+motor mClaw = motor(PORT5, ratio18_1, true);
 // Lift
-motor mWinchFL = motor(PORT18, ratio36_1, true);
-motor mWinchFR = motor(PORT13, ratio36_1, false);
-motor mWinchBL = motor(PORT18, ratio36_1, false);
-motor mWinchBR = motor(PORT13, ratio36_1, true);
+motor mWinchFL = motor(PORT2, ratio18_1, false);
+motor mWinchFR = motor(PORT9, ratio18_1, true);
+motor mWinchBL = motor(PORT3, ratio18_1, true);
+motor mWinchBR = motor(PORT8, ratio18_1, false);
 motor_group gWinch = motor_group(mWinchFL,mWinchFR,mWinchBL,mWinchBR);
 // Sensors
-// inertial sInertial = inertial(PORT14);
+inertial sInertial = inertial(PORT6);
+rotation sOdomFR = rotation(PORT20);
+rotation sOdomLR = rotation(PORT11);
 
 /*---------------------------------------------------------------------------*/
 /*                          Pre-Autonomous Functions                         */
@@ -119,11 +121,11 @@ mWinchBR.setVelocity(100, percent);
 mClaw.setVelocity(100, percent);
   while (1) {
     // Drivetrain
-    gLeft.setVelocity(Controller.Axis3.position()*0.80+Controller.Axis1.position()*0.80, percent);
-    gRight.setVelocity(Controller.Axis3.position()*0.80-Controller.Axis1.position()*0.80, percent);
+    gLeft.setVelocity(Controller.Axis3.position()+Controller.Axis1.position(), percent);
+    gRight.setVelocity(Controller.Axis3.position()-Controller.Axis1.position(), percent);
     gRight.spin(forward);
     gLeft.spin(forward);
-    // Claw
+    // Rachet
     if(Controller.ButtonL1.pressing()) {
       mClaw.spin(forward);
     } else if (Controller.ButtonL2.pressing()) {
