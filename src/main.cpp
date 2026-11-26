@@ -8,6 +8,7 @@
 /*----------------------------------------------------------------------------*/
 
 #include "vex.h"
+#include "PID.h"
 
 using namespace vex;
 
@@ -25,7 +26,7 @@ motor mBackR = motor(PORT10, ratio6_1, false);
 motor_group gLeft = motor_group(mFrontL,mBackL);
 motor_group gRight = motor_group(mFrontR,mBackR);
 // Rachet
-motor mClaw = motor(PORT5, ratio18_1, true);
+motor mClaw = motor(PORT19, ratio18_1, true);
 // Lift
 motor mWinchFL = motor(PORT2, ratio18_1, false);
 motor mWinchFR = motor(PORT9, ratio18_1, true);
@@ -34,7 +35,7 @@ motor mWinchBR = motor(PORT8, ratio18_1, false);
 motor_group gWinch = motor_group(mWinchFL,mWinchFR,mWinchBL,mWinchBR);
 // Sensors
 inertial sInertial = inertial(PORT6);
-rotation sOdomFR = rotation(PORT20);
+rotation sOdomFB = rotation(PORT20);
 rotation sOdomLR = rotation(PORT11);
 
 /*---------------------------------------------------------------------------*/
@@ -47,20 +48,102 @@ rotation sOdomLR = rotation(PORT11);
 /*  not every time that the robot is disabled.                               */
 /*---------------------------------------------------------------------------*/
 // Turns motor rotations into inches
-float incalc(float a) {
-  float spinny = a/6.48;
-  return spinny;
+double inchesToDegrees(double inches) {
+  return ((inches/(M_PI*2))*360);
 }
 
 void pre_auton(void) {
   mClaw.setStopping(hold);
   gWinch.setStopping(hold);
-  // sInertial.startCalibration();
-
+  sInertial.startCalibration();
+  gLeft.setStopping(brake);
+  gRight.setStopping(brake);
   // All activities that occur before the competition starts
   // Example: clearing encoders, setting servo positions, ...
 }
 
+/*---------------------------------------------------------------------------*/
+/*                                   PID                                     */
+/* This sets up the PID function for the robot during the autonomous period  */
+/*---------------------------------------------------------------------------*/
+
+void drivePID(double targetInches, double kP = 0.11, double kI = 0, double kD = 0.025) {
+
+  double targetDegrees = inchesToDegrees(targetInches);
+
+  // Resets the sensors positions to zero
+  sOdomFB.resetPosition();
+
+  double error = targetDegrees;
+  double integral = 0;
+  double derivative = 0;
+  double lastError = targetDegrees;
+  double maxIntegral = 100;
+
+  while (fabs(error) > 1.0) { //Keep running until you’re within 1° of your target
+    double avgPos = sOdomFB.position(degrees);
+
+    error = targetDegrees - avgPos;
+    integral += error; // Updates the integral term based off past error by adding integral and error together
+
+    // Anti-windup
+    // Large accumulation of error over time
+    if (integral > maxIntegral) integral = maxIntegral;
+    if (integral < -maxIntegral) integral = -maxIntegral;
+
+    derivative = error - lastError;
+    lastError = error;
+
+    double power = (kP * error) + (kI * integral) + (kD * derivative);
+  
+    // Power output
+    if (power > 100) power = 100;
+    if (power < -100) power = -100;
+
+    // The velocity that the drivetrain is set to over time
+    gLeft.spin(forward, power, percent);
+    gRight.spin(forward, power, percent);
+
+    // Small loop delay
+    wait(20, msec);
+  }
+
+  gLeft.stop();
+  gRight.stop();
+}
+
+void turnPID(double targetAngle, double kP = 0.1, double kI = 0.1, double kD = 0.1) {
+
+  sInertial.resetRotation();
+
+  double err = targetAngle;
+  double integ = 0;
+  double deriv = 0;
+  double last = 0;
+  const double maxI = 50.0;
+
+  while (fabs(err) > 1.0) {
+    err = targetAngle - fabs(sInertial.rotation(degrees));
+    integ += err;
+    if (integ >  maxI) integ =  maxI;
+    if (integ < -maxI) integ = -maxI;
+    deriv = err - last;
+    last  = err;
+
+    double power = kP*err + kI*integ + kD*deriv;
+    if (power > 100) power = 100;
+    if (power < -100) power = -100;
+
+    gLeft.spin(forward,power, percent);
+    gRight.spin(reverse,power, percent);
+
+    wait(20, msec);
+  }
+
+  gLeft.stop();
+  gRight.stop();
+
+}
 /*---------------------------------------------------------------------------*/
 /*                                                                           */
 /*                              Autonomous Task                              */
@@ -70,35 +153,9 @@ void pre_auton(void) {
 /*                                                                           */
 /*  You must modify the code to add your own robot specific commands here.   */
 /*---------------------------------------------------------------------------*/
-// 90 deg turn = 12in
-void autonomous(void) {
-  // Resets the motor position to 0 to ensure correct values
-  gLeft.resetPosition();
-  gRight.resetPosition();
-  // sInertial.resetHeading();
-  // Sets the drivetrain velocity to 50 percent for better accuracy
-  gLeft.setVelocity(50, percent);
-  gRight.setVelocity(50, percent);
-  // Moves the bot forward 5in
-  gLeft.spinTo(incalc(5), turns, false);
-  gRight.spinTo(incalc(5), turns, true);
-//  sInertial.setHeading(0, deg);
-//  while(sInertial.heading(degrees) < 91 && sInertial.heading(degrees) > 89){
-//    gLeft.spin(forward);
- //   gRight.spin(reverse);
- // } 
- // gLeft.stop();
- // gRight.stop();
-  // Resets the motors again so values don't need to be added
-  gLeft.resetPosition();
-  gRight.resetPosition();
-  // Rotates the bot 90 degrees to the right
-  gRight.spinTo(incalc(-12), turns, false);
-  gLeft.spinTo(incalc(12), turns, true);
 
-  // ..........................................................................
-  // Insert autonomous user code here.
-  // ..........................................................................
+void autonomous(void) {
+drivePID(24);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -112,7 +169,6 @@ void autonomous(void) {
 /*---------------------------------------------------------------------------*/
 
 void usercontrol() {
-  // User control code here, inside the loop
 // Velocity Percents
 mWinchFL.setVelocity(100, percent);
 mWinchFR.setVelocity(100, percent);
@@ -126,17 +182,17 @@ mClaw.setVelocity(100, percent);
     gRight.spin(forward);
     gLeft.spin(forward);
     // Rachet
-    if(Controller.ButtonL1.pressing()) {
+    if(Controller.ButtonR1.pressing()) {
       mClaw.spin(forward);
-    } else if (Controller.ButtonL2.pressing()) {
+    } else if (Controller.ButtonR2.pressing()) {
       mClaw.spin(reverse);
     }  else{
       mClaw.stop();
     }
     // Winch
-    if(Controller.ButtonR1.pressing()) {
+    if(Controller.ButtonL1.pressing()) {
       gWinch.spin(forward);
-    } else if (Controller.ButtonR2.pressing()) {
+    } else if (Controller.ButtonL2.pressing()) {
       gWinch.spin(reverse);
     }  else{
       gWinch.stop();
