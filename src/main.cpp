@@ -53,11 +53,19 @@ double inchesToDegrees(double inches) {
 }
 
 void pre_auton(void) {
+  // Stopping Presets
   mClaw.setStopping(hold);
   gWinch.setStopping(hold);
+  gLeft.setStopping(coast);
+  gRight.setStopping(coast);
+  // Calibration
   sInertial.startCalibration();
-  gLeft.setStopping(brake);
-  gRight.setStopping(brake);
+  // Velocity Percents
+  mWinchFL.setVelocity(100, percent);
+  mWinchFR.setVelocity(100, percent);
+  mWinchBL.setVelocity(100, percent);
+  mWinchBR.setVelocity(100, percent);
+  mClaw.setVelocity(100, percent);
   // All activities that occur before the competition starts
   // Example: clearing encoders, setting servo positions, ...
 }
@@ -67,7 +75,7 @@ void pre_auton(void) {
 /* This sets up the PID function for the robot during the autonomous period  */
 /*---------------------------------------------------------------------------*/
 
-void drivePID(double targetInches, double kP = 0.11, double kI = 0, double kD = 0.025) {
+void drivePID(double targetInches, double kP = 0.115, double kI = 0, double kD = 0.24, double capSpeed = 75) {
 
   double targetDegrees = inchesToDegrees(targetInches);
 
@@ -77,10 +85,10 @@ void drivePID(double targetInches, double kP = 0.11, double kI = 0, double kD = 
   double error = targetDegrees;
   double integral = 0;
   double derivative = 0;
-  double lastError = targetDegrees;
+  double lastError = error;
   double maxIntegral = 100;
 
-  while (fabs(error) > 1.0) { //Keep running until you’re within 1° of your target
+  while (fabs(error) > 6.0) { //Keep running until you’re within 1° of your target
     double avgPos = sOdomFB.position(degrees);
 
     error = targetDegrees - avgPos;
@@ -95,24 +103,24 @@ void drivePID(double targetInches, double kP = 0.11, double kI = 0, double kD = 
     lastError = error;
 
     double power = (kP * error) + (kI * integral) + (kD * derivative);
-  
-    // Power output
-    if (power > 100) power = 100;
-    if (power < -100) power = -100;
+
+    // Power limits
+    if (power > capSpeed) power = capSpeed;
+    if (power < -capSpeed) power = -capSpeed;
 
     // The velocity that the drivetrain is set to over time
     gLeft.spin(forward, power, percent);
     gRight.spin(forward, power, percent);
 
     // Small loop delay
-    wait(20, msec);
+    wait(10, msec);
   }
 
-  gLeft.stop();
-  gRight.stop();
+  gLeft.stop(coast);
+  gRight.stop(coast);
 }
 
-void turnPID(double targetAngle, double kP = 0.1, double kI = 0.1, double kD = 0.1) {
+void turnPID(double targetAngle, double kP = 0.45, double kI = 0.05, double kD = 0.075, double speedCap = 40) {
 
   sInertial.resetRotation();
 
@@ -120,24 +128,32 @@ void turnPID(double targetAngle, double kP = 0.1, double kI = 0.1, double kD = 0
   double integ = 0;
   double deriv = 0;
   double last = 0;
-  const double maxI = 50.0;
+  const double maxI = 100.0;
 
-  while (fabs(err) > 1.0) {
-    err = targetAngle - fabs(sInertial.rotation(degrees));
+  while (fabs(err) > 4.0) {
+    err = targetAngle - sInertial.rotation(degrees);
     integ += err;
     if (integ >  maxI) integ =  maxI;
     if (integ < -maxI) integ = -maxI;
     deriv = err - last;
     last  = err;
+    
+    Brain.Screen.setCursor(1, 1);
+    Brain.Screen.clearLine(1);
+    Brain.Screen.print("Heading: %.2f", sInertial.heading(degrees));
+
+    Brain.Screen.setCursor(2, 1);
+    Brain.Screen.clearLine(2);
+    Brain.Screen.print("Rotation: %.2f", sInertial.rotation(degrees));
 
     double power = kP*err + kI*integ + kD*deriv;
-    if (power > 100) power = 100;
-    if (power < -100) power = -100;
+    if (power > speedCap) power = speedCap;
+    if (power < -speedCap) power = -speedCap;
 
     gLeft.spin(forward,power, percent);
     gRight.spin(reverse,power, percent);
 
-    wait(20, msec);
+    wait(10, msec);
   }
 
   gLeft.stop();
@@ -155,7 +171,14 @@ void turnPID(double targetAngle, double kP = 0.1, double kI = 0.1, double kD = 0
 /*---------------------------------------------------------------------------*/
 
 void autonomous(void) {
-drivePID(24);
+drivePID(30);
+turnPID(90);
+mClaw.spin(forward);
+drivePID(24, 0.115, 0, 0.24, 25);
+drivePID(-24);
+turnPID(-90);
+drivePID(-30);
+mClaw.stop();
 }
 
 /*---------------------------------------------------------------------------*/
