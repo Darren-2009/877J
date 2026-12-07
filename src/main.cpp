@@ -75,7 +75,7 @@ void pre_auton(void) {
 /* This sets up the PID function for the robot during the autonomous period  */
 /*---------------------------------------------------------------------------*/
 
-void drivePID(double targetInches, double kP = 0.115, double kI = 0, double kD = 0.24, double capSpeed = 75) {
+void drivePID(double targetInches, double kP = 0.115, double kI = 0, double kD = 0.24, double capSpeed = 80) {
 
   double targetDegrees = inchesToDegrees(targetInches);
 
@@ -120,7 +120,7 @@ void drivePID(double targetInches, double kP = 0.115, double kI = 0, double kD =
   gRight.stop(coast);
 }
 
-void turnPID(double targetAngle, double kP = 0.45, double kI = 0.05, double kD = 0.075, double speedCap = 40) {
+void turnPID(double targetAngle, double kP = 0.45, double kI = 0.05, double kD = 0.075, double speedCap = 50) {
 
   sInertial.resetRotation();
 
@@ -131,7 +131,7 @@ void turnPID(double targetAngle, double kP = 0.45, double kI = 0.05, double kD =
   const double maxI = 100.0;
 
   while (fabs(err) > 4.0) {
-    err = targetAngle - sInertial.rotation(degrees);
+    err = targetAngle - sInertial.heading(degrees);
     integ += err;
     if (integ >  maxI) integ =  maxI;
     if (integ < -maxI) integ = -maxI;
@@ -171,14 +171,43 @@ void turnPID(double targetAngle, double kP = 0.45, double kI = 0.05, double kD =
 /*---------------------------------------------------------------------------*/
 
 void autonomous(void) {
-drivePID(30);
-turnPID(90);
+sInertial.resetHeading();
 mClaw.spin(forward);
-drivePID(24, 0.115, 0, 0.24, 25);
-drivePID(-24);
-turnPID(-90);
-drivePID(-30);
+drivePID(14);
+//turn to goal
+turnPID(90);
+gWinch.spinFor(180, degrees, false);
+drivePID(20.5, 0.115, 0, 0.24, 50);
+gWinch.spinFor(-30, degrees, true);
+mClaw.spin(reverse);
+// score
+wait(0.2, sec);
 mClaw.stop();
+drivePID(-29);
+gWinch.spinFor(-150, degrees, false);
+turnPID(180);
+mClaw.spin(forward);
+drivePID(15, 0.115, 0, 0.24, 50);
+// matchload
+wait(0.2, sec);
+drivePID(-15);
+turnPID(90);
+gWinch.spinFor(290, degrees, false);
+drivePID(28.5, 0.115, 0, 0.24, 50);
+gWinch.spinFor(-30, degrees, true);
+mClaw.spin(reverse);
+// score
+wait(0.2, sec);
+mClaw.stop();
+drivePID(-29);
+gWinch.spinFor(-260, degrees, false);
+turnPID(180);
+mClaw.spin(forward);
+drivePID(15, 0.115, 0, 0.24, 50);
+wait(0.2, sec);
+
+// drivePID(24, 0.115, 0, 0.24, 25);
+
 }
 
 /*---------------------------------------------------------------------------*/
@@ -192,7 +221,6 @@ mClaw.stop();
 /*---------------------------------------------------------------------------*/
 
 void usercontrol() {
-// Velocity Percents
 mWinchFL.setVelocity(100, percent);
 mWinchFR.setVelocity(100, percent);
 mWinchBL.setVelocity(100, percent);
